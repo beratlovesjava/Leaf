@@ -1,3 +1,4 @@
+import platform
 from pathlib import Path
 if platform.system() == "Windows":
     (Path.home() / "AppData" / "Local" / "Leaf_Test_Leftover").mkdir(parents=True, exist_ok=True)
