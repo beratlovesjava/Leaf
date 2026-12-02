@@ -1,3 +1,4 @@
+import sys
 import os
 import tkinter as tk
 from PIL import Image, ImageTk, ImageEnhance
@@ -8,7 +9,8 @@ window.title("Leaf v0.1")
 window.geometry("680x480")
 window.configure(bg="#0a0a0a")
 
-image_path = os.path.join("/home/berat/PycharmProjects/WelcomeScreen", "leaf logo.png")
+base_dir = sys._MEIPASS if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
+image_path = os.path.join(base_dir, "leaf logo.png")
 original_image = Image.open(image_path).convert("RGBA")
 
 splash_image = original_image.resize((320, 160), Image.Resampling.LANCZOS)
