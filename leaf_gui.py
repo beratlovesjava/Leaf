@@ -1,13 +1,13 @@
-import sys
-import sys
-import sys
 import os
+import sys
+import platform
+import threading
 import tkinter as tk
 from PIL import Image, ImageTk, ImageEnhance
 import leaf_
 
 window = tk.Tk()
-window.title("Leaf v0.1")
+window.title("Leaf v0.9")
 window.geometry("680x480")
 window.configure(bg="#0a0a0a")
 
@@ -24,13 +24,62 @@ splash_label.place(relx=0.5, rely=0.5, anchor="center")
 menu_image = original_image.resize((160, 80), Image.Resampling.LANCZOS)
 menu_logo = ImageTk.PhotoImage(menu_image)
 
-selected_os = tk.StringVar(value="Linux")
+current_os = "Windows" if platform.system() == "Windows" else ("macOS" if platform.system() == "Darwin" else "Linux")
+selected_os = tk.StringVar(value=current_os)
 selected_hours = tk.IntVar(value=7)
+found_paths = []
+
+
+def update_results(bloat_box, results):
+    global found_paths
+    found_paths = []
+    bloat_box.delete(0, tk.END)
+
+    for path_str, size_str, _ in results:
+        found_paths.append(path_str)
+        bloat_box.insert(tk.END, f"[{size_str}]  {path_str}")
+
+    if not results:
+        bloat_box.insert(tk.END, "No uninstalled bloat found.")
+
+
+def scan_bloat(bloat_box):
+    bloat_box.delete(0, tk.END)
+    bloat_box.insert(tk.END, "Scanning...")
+    os_name = selected_os.get()
+    hours = selected_hours.get()
+
+    def worker():
+        results = leaf_.scan_bloats(os_name, hours)
+        window.after(0, lambda: update_results(bloat_box, results))
+
+    threading.Thread(target=worker, daemon=True).start()
+
+
+def delete_bloat(bloat_box):
+    global found_paths
+    selected_indices = bloat_box.curselection()
+    if not selected_indices:
+        return
+
+    targets = [found_paths[i] for i in selected_indices]
+    removed = leaf_.kill_bloat_paths(targets)
+
+    for i in reversed(selected_indices):
+        found_paths.pop(i)
+        bloat_box.delete(i)
+
+    if not found_paths:
+        bloat_box.insert(tk.END, f"Removed {removed} bloat folder(s).")
 
 
 def save(save_window):
     with open("Leaf_save_results.txt", "w") as f:
-        f.write("Results saved")
+        if found_paths:
+            for path_str in found_paths:
+                f.write(path_str + "\n")
+        else:
+            f.write("No bloat found\n")
     save_window.destroy()
 
 
@@ -99,6 +148,7 @@ def show_main_menu():
         activebackground="#171717",
         activeforeground="#22c55e",
         font=("Arial", 10, "bold"),
+        indicatoron=0,
         width=10,
         height=2,
         bd=0,
@@ -116,6 +166,7 @@ def show_main_menu():
         activebackground="#171717",
         activeforeground="#22c55e",
         font=("Arial", 10, "bold"),
+        indicatoron=0,
         width=10,
         height=2,
         bd=0,
@@ -133,13 +184,30 @@ def show_main_menu():
         activebackground="#171717",
         activeforeground="#22c55e",
         font=("Arial", 10, "bold"),
+        indicatoron=0,
         width=10,
         height=2,
         bd=0,
     )
     linux_rb.place(x=550, y=42)
 
+    bloat_box = tk.Listbox(
+        window,
+        bg="#171717",
+        fg="#22c55e",
+        selectbackground="#22c55e",
+        selectforeground="#0a0a0a",
+        font=("Consolas", 10),
+        width=63,
+        height=13,
+        bd=0,
+        highlightthickness=1,
+        highlightbackground="#22c55e",
+    )
+    bloat_box.place(x=20, y=195)
+
     scan_button = tk.Button(
+        window,
         text="Scan",
         bg="#171717",
         fg="white",
@@ -149,10 +217,12 @@ def show_main_menu():
         width=10,
         height=2,
         bd=0,
+        command=lambda: scan_bloat(bloat_box),
     )
     scan_button.place(x=550, y=200)
 
     delete_button = tk.Button(
+        window,
         text="Kill Bloat",
         bg="#171717",
         fg="white",
@@ -162,10 +232,12 @@ def show_main_menu():
         width=10,
         height=2,
         bd=0,
+        command=lambda: delete_bloat(bloat_box),
     )
     delete_button.place(x=550, y=255)
 
     hour_text = tk.Label(
+        window,
         text="Select hours",
         bg="#171717",
         fg="white",
@@ -191,22 +263,6 @@ def show_main_menu():
         length=480,
     )
     hour_slider.place(x=155, y=125)
-
-    bloat_box = tk.Listbox(
-        window,
-        bg="#171717",
-        fg="#22c55e",
-        selectbackground="#22c55e",
-        selectforeground="#0a0a0a",
-        font=("Consolas", 10),
-        width=63,
-        height=13,
-        bd=0,
-        highlightthickness=1,
-        highlightbackground="#22c55e",
-    )
-    bloat_box.place(x=20, y=195)
-
 
 
 def fade_out(alpha=1.0):
